@@ -5,6 +5,10 @@ import { installHaze, createStage } from './scene.js';
 import { buildTextures } from './textures.js';
 import { World } from './world.js';
 import { Hero, TIER_AT, MAX_MISSILES } from './ship.js';
+import { injectSpeedInsights } from '@vercel/speed-insights';
+
+// Vercel Speed Insights. Its script only exists on a Vercel deployment, so it is skipped when running locally (it would 404).
+if (!['localhost', '127.0.0.1', ''].includes(location.hostname)) injectSpeedInsights();
 import { Squadron } from './enemies.js';
 import { Boss } from './boss.js';
 import { Missiles, Scrap } from './combat.js';

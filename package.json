@@ -10,6 +10,7 @@
     "shots": "node tools/shots.mjs"
   },
   "dependencies": {
+    "@vercel/speed-insights": "^2.1.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
