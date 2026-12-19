@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050b0e">
+<title>AEVORA</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #050b0e; color: #eafcff; touch-action: none;
+    font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { pointer-events: none; z-index: 2; }
+  body.playing:not(.touch) #stage { cursor: none; }
+  b { color: #ffb02e; font-weight: 700; }
+
+  /* loader */
+  #loader { position: absolute; inset: 0; z-index: 9; background: #050b0e; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; transition: opacity 0.6s ease; }
+  #loader.gone { opacity: 0; pointer-events: none; }
+  #loader .name { font-size: clamp(22px, 3.4vw, 40px); font-weight: 300; letter-spacing: 0.3em; margin-right: -0.3em; color: #fff; }
+  #loader .track { width: min(60vw, 320px); height: 3px; background: rgba(127,230,255,0.16); overflow: hidden; }
+  #loadBar { width: 100%; height: 100%; background: linear-gradient(90deg, #ffb02e, #9dff4f); transform: scaleX(0); transform-origin: left; transition: transform 0.15s linear; }
+  #loadText { font-size: 11px; letter-spacing: 0.3em; color: #7fe6ff; text-align: center; padding: 0 20px; }
+
+  /* title / main menu */
+  #title { position: absolute; inset: 0; z-index: 4; pointer-events: none; transition: opacity 0.5s ease;
+    background: linear-gradient(90deg, rgba(3,9,12,0.88) 0%, rgba(3,9,12,0.6) 30%, rgba(3,9,12,0) 62%), linear-gradient(180deg, rgba(3,9,12,0) 62%, rgba(3,9,12,0.55) 100%); }
+  #title.gone { opacity: 0; }
+  #title.gone .block { transform: translate(-18px, -50%); }
+  #title .block { position: absolute; left: clamp(20px, 6vw, 96px); top: 50%; transform: translateY(-50%); width: min(88vw, 470px); transition: transform 0.5s ease; }
+  #title .block > * { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  #title .block > :nth-child(2) { animation-delay: 0.06s; } #title .block > :nth-child(3) { animation-delay: 0.14s; }
+  #title .block > :nth-child(4) { animation-delay: 0.22s; } #title .block > :nth-child(n+5) { animation-delay: 0.3s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  #title h1 { font-size: clamp(40px, 6.4vw, 86px); line-height: 1; font-weight: 300; letter-spacing: 0.3em; margin-right: -0.3em; color: #fff;
+    text-shadow: 0 0 40px rgba(127,230,255,0.35); }
+  #title .tag { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: clamp(10px, 1.1vw, 13px); font-weight: 600; letter-spacing: 0.46em; color: #7fe6ff; }
+  #title .tag::before { content: ""; width: 34px; height: 2px; background: #ffb02e; }
+  #menu { margin-top: clamp(18px, 4.5vh, 38px); display: flex; flex-direction: column; gap: 8px; }
+  #menu .item { position: relative; display: flex; align-items: center; gap: 16px; padding: 14px 18px 14px 20px; border-radius: 12px; cursor: pointer; pointer-events: auto;
+    border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease; }
+  #title.gone #menu .item { pointer-events: none; }
+  #menu .item::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; background: #ffb02e; transform: scaleY(0); transition: transform 0.18s ease; }
+  #menu .item em { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; color: rgba(214,244,255,0.45); font-variant-numeric: tabular-nums; }
+  #menu .item .txt { flex: 1; min-width: 0; }
+  #menu .item strong { display: block; font-size: clamp(15px, 1.7vw, 20px); font-weight: 600; letter-spacing: 0.16em; color: rgba(234,252,255,0.78); }
+  #menu .item small { display: block; margin-top: 4px; font-size: clamp(10px, 1vw, 12px); letter-spacing: 0.03em; line-height: 1.45; color: rgba(214,244,255,0.5); }
+  #menu .item .meta { font-size: 10px; font-weight: 700; letter-spacing: 0.16em; color: #ffd24a; white-space: nowrap; }
+  #menu .item .arrow { font-size: 18px; color: #ffb02e; opacity: 0; transform: translateX(-8px); transition: opacity 0.18s ease, transform 0.18s ease; }
+  #menu .item.sel { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.24); transform: translateX(6px); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  #menu .item.sel::before { transform: scaleY(1); }
+  #menu .item.sel strong { color: #fff; } #menu .item.sel small { color: rgba(214,244,255,0.82); }
+  #menu .item.sel .arrow { opacity: 1; transform: none; }
+  kbd { display: inline-block; min-width: 20px; padding: 2px 6px; margin-right: 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.07);
+    font: 600 10px/1.4 "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 0.06em; color: #fff; text-align: center; }
+  #title .hint { margin-top: 16px; font-size: 10.5px; letter-spacing: 0.16em; color: rgba(214,244,255,0.62); }
+  #title .hint span { display: inline-block; width: 18px; }
+  #title .legend { margin-top: clamp(14px, 3.2vh, 26px); padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.12); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px;
+    font-size: 10px; letter-spacing: 0.14em; color: rgba(214,244,255,0.62); }
+  #title .chips { position: absolute; right: clamp(16px, 3vw, 40px); top: clamp(14px, 3vh, 30px); display: flex; gap: 8px; animation: rise 0.7s 0.3s both; }
+  .chip { padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(3,9,12,0.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    font-size: 10px; font-weight: 600; letter-spacing: 0.2em; color: rgba(234,252,255,0.82); }
+  .chip i { font-style: normal; color: #9dff4f; }
+  .only-touch { display: none; }
+  body.touch .only-touch { display: inline; } body.touch .no-touch { display: none !important; }
+  @media (pointer: coarse) { .only-touch { display: inline; } .no-touch { display: none !important; } }
+  @media (max-height: 560px) { #title .legend { display: none; } #menu .item { padding: 9px 14px 9px 16px; } #menu .item small { display: none; } }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+
+  /* pause */
+  #pause { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s ease; background: rgba(3,10,13,0.5); }
+  #pause.show { opacity: 1; }
+  #pause .card { width: min(92vw, 560px); padding: clamp(18px, 3vw, 30px); border: 1.5px solid rgba(127,230,255,0.45); border-radius: 10px; background: rgba(4,14,18,0.86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #pause h3 { font-size: clamp(22px, 3.4vw, 34px); letter-spacing: 0.3em; color: #fff4e2; }
+  #pause .sub { margin-top: 4px; font-size: 12px; letter-spacing: 0.28em; color: #9dff4f; animation: pulse 1.5s ease-in-out infinite; }
+  #pause table { margin-top: 16px; border-collapse: collapse; width: 100%; font-size: clamp(10px, 1.3vw, 12.5px); letter-spacing: 0.1em; }
+  #pause td { padding: 4px 0; color: rgba(214,244,255,0.9); vertical-align: top; }
+  #pause td:first-child { color: #ffb02e; font-weight: 700; width: 42%; white-space: nowrap; padding-right: 14px; }
+  #pause .opts { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(127,230,255,0.25); font-size: 11.5px; letter-spacing: 0.12em; color: rgba(214,244,255,0.9); line-height: 1.9; }
+  /* free-flight options (only on the pause card while in free flight) */
+  #sbPanel { display: none; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(127,230,255,0.25); }
+  #pause.sb #sbPanel { display: block; } #pause.sb.show #sbPanel { pointer-events: auto; }
+  .sbOnly { display: none; } #pause.sb .sbOnly { display: inline; } #pause.sb .runOnly { display: none; }
+  #sbPanel .row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  #sbPanel .row > span { width: 34%; font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: #7fe6ff; }
+  #sbPanel .seg { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+  #sbPanel a { padding: 6px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; color: rgba(234,252,255,0.8); cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+  #sbPanel a:hover { background: rgba(255,255,255,0.14); }
+  #sbPanel a.on { background: rgba(157,255,79,0.2); border-color: #9dff4f; color: #9dff4f; }
+  @media (max-height: 620px) { #pause.sb table { display: none; } }
+  #pauseQuit { display: inline-block; margin-top: 14px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.06); font-size: 11px; font-weight: 600; letter-spacing: 0.16em; cursor: pointer; }
+  #pause.show #pauseQuit { pointer-events: auto; }
+  #pauseQuit:hover { background: rgba(255,255,255,0.14); }
+  #pause .opts i { font-style: normal; color: #9dff4f; font-weight: 700; }
+
+  /* touch controls */
+  #touch { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: none; }
+  body.touch #touch { display: block; }
+  @media (pointer: coarse) { #touch { display: block; } }
+  body:not(.playing) #touch { display: none; } /* flight buttons have no business on the menu */
+  .tb { position: absolute; pointer-events: auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font: 700 11px/1 "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 0.1em; color: #eafcff;
+    background: rgba(6,20,26,0.5); border: 1.5px solid rgba(127,230,255,0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .tb.on { background: rgba(157,255,79,0.28); border-color: #9dff4f; color: #9dff4f; }
+  #btnFire { right: max(22px, env(safe-area-inset-right)); bottom: 30px; width: 92px; height: 92px; border-color: rgba(255,120,80,0.8); }
+  #btnBoost { right: 126px; bottom: 20px; width: 68px; height: 68px; }
+  #btnMsl { right: 122px; bottom: 98px; width: 60px; height: 60px; border-color: rgba(255,210,74,0.8); }
+  #btnRoll { right: 34px; bottom: 134px; width: 60px; height: 60px; }
+  #btnBrake { right: 204px; bottom: 20px; width: 56px; height: 56px; }
+  .pill { border-radius: 999px; width: auto; height: 34px; padding: 0 14px; top: 14px; }
+  #btnCam { right: 14px; } #btnSnd { right: 80px; } #btnPause { right: 174px; }
+  #stickBase { position: absolute; display: none; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%;
+    border: 1.5px solid rgba(127,230,255,0.45); background: rgba(6,20,26,0.3); }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%; transform: translate(-50%, -50%);
+    background: rgba(127,230,255,0.4); border: 1.5px solid #7fe6ff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+  <div id="title">
+    <div class="chips"><span class="chip">ORBITAL FOUNDRY 7</span><span class="chip no-touch"><kbd>M</kbd>SOUND <i id="sndState">OFF</i></span></div>
+    <div class="block">
+      <h1>AEVORA</h1>
+      <div class="tag">BREAKER YARD</div>
+      <div id="menu">
+        <div class="item sel" data-mode="run"><em>01</em><div class="txt"><strong>SALVAGE RUN</strong><small>Escalating pirate waves, a corvette every fifth. Chase the score.</small></div><span class="meta" id="best"></span><span class="arrow">&rarr;</span></div>
+        <div class="item" data-mode="free"><em>02</em><div class="txt"><strong>FREE FLIGHT</strong><small>No hostiles, no damage. Just you, the ship and the yard.</small></div><span class="arrow">&rarr;</span></div>
+      </div>
+      <div class="hint no-touch"><kbd>&uarr;</kbd><kbd>&darr;</kbd>SELECT<span></span><kbd>ENTER</kbd>OR <kbd style="margin-left:6px">CLICK</kbd>LAUNCH</div>
+      <div class="hint only-touch">TAP A MODE TO LAUNCH</div>
+      <div class="legend no-touch">
+        <div><kbd>MOUSE</kbd>STEER</div><div><kbd>LMB</kbd><kbd>SPACE</kbd>FIRE</div>
+        <div><kbd>SHIFT</kbd><kbd>W</kbd>BOOST</div><div><kbd>RMB</kbd><kbd>E</kbd>MISSILE</div>
+        <div><kbd>S</kbd>AIRBRAKE</div><div><kbd>A</kbd><kbd>D</kbd>DODGE ROLL</div>
+        <div><kbd>C</kbd>CAMERA</div><div><kbd>P</kbd>PAUSE</div>
+      </div>
+    </div>
+  </div>
+  <div id="pause">
+    <div class="card">
+      <h3>PAUSED</h3>
+      <div class="sub"><span class="runOnly"><span class="no-touch">CLICK</span><span class="only-touch">TAP</span> TO RESUME</span><span class="sbOnly">PRESS <span class="no-touch">P</span><span class="only-touch">II</span> TO RESUME</span></div>
+      <table>
+        <tr><td>MOUSE</td><td>Steer — push the reticle off-centre</td></tr>
+        <tr><td>LMB / SPACE / F</td><td>Cannons (watch the heat arc)</td></tr>
+        <tr><td>RMB / E</td><td>Missile — hold a target until the ring closes</td></tr>
+        <tr><td>SHIFT / W</td><td>Afterburner</td></tr>
+        <tr><td>S</td><td>Airbrake — tighter turns</td></tr>
+        <tr><td>A / D &nbsp;(R)</td><td>Dodge roll left / right — invulnerable mid-roll</td></tr>
+        <tr><td>C / 1 · 2 · 3</td><td>Chase · cockpit · tactical camera</td></tr>
+        <tr><td>GAMEPAD</td><td>Stick steer · RT fire · LT brake · A boost · LB/RB dodge · X missile · Y camera</td></tr>
+      </table>
+      <div id="sbPanel">
+        <div class="row"><span>CANNONS</span><div class="seg" data-sb="tier"><a data-v="1">MK I</a><a data-v="2">MK II</a><a data-v="3">MK III</a><a data-v="4">MK IV</a></div></div>
+        <div class="row"><span>SPAWN TARGETS</span><div class="seg" data-sb="spawn"><a data-v="static">STATIC</a><a data-v="int">FIGHTERS</a><a data-v="ace">ACES</a><a data-v="bruiser">GUNSHIPS</a><a data-v="boss">CORVETTE</a><a data-v="clear">CLEAR ALL</a></div></div>
+        <div class="row"><span>TARGETS SHOOT BACK</span><div class="seg" data-sb="fire"><a data-v="0">OFF</a><a data-v="1">ON</a></div></div>
+        <div class="row"><span>NO OVERHEAT</span><div class="seg" data-sb="cool"><a data-v="0">OFF</a><a data-v="1">ON</a></div></div>
+        <div class="row"><span>UNLIMITED BOOST</span><div class="seg" data-sb="boost"><a data-v="0">OFF</a><a data-v="1">ON</a></div></div>
+        <div class="row"><span>INVULNERABLE</span><div class="seg" data-sb="invuln"><a data-v="1">ON</a><a data-v="0">OFF</a></div></div>
+      </div>
+      <div id="pauseQuit"><kbd>Q</kbd>QUIT TO MENU</div>
+      <div class="opts"><b>[ &nbsp;]</b> MOUSE SENSITIVITY <i id="pauseSens">1.0</i> &nbsp;&nbsp;·&nbsp;&nbsp; <b>I</b> INVERT PITCH <i id="pauseInv">OFF</i> &nbsp;&nbsp;·&nbsp;&nbsp; <b>M</b> SOUND</div>
+    </div>
+  </div>
+  <div id="touch">
+    <div id="stickBase"><div id="stickKnob"></div></div>
+    <div class="tb pill" id="btnPause">II</div>
+    <div class="tb pill" id="btnSnd">SND OFF</div>
+    <div class="tb pill" id="btnCam">CAM</div>
+    <div class="tb" id="btnBrake">BRK</div>
+    <div class="tb" id="btnRoll">ROLL</div>
+    <div class="tb" id="btnMsl">MSL</div>
+    <div class="tb" id="btnBoost">BOOST</div>
+    <div class="tb" id="btnFire">FIRE</div>
+  </div>
+  <div id="loader">
+    <div class="name">AEVORA</div>
+    <div class="track"><div id="loadBar"></div></div>
+    <div id="loadText">FORGING THE YARD</div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

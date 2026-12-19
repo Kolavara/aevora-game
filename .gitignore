@@ -1,0 +1,7 @@
+node_modules
+dist
+shots
+
+SCRAPJAW*.html
+CLAUDE.md.txt
+.claude/
