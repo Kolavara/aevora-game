@@ -111,7 +111,10 @@ export class World {
     };
 
     // molten slag canals + their glow spilling onto the deck
+    // Both strips lie almost on the deck, so from altitude the depth buffer could not separate them and they flickered.
+    // They are lifted a little further apart and biased toward the camera; the deck is biased away.
     this.lavaMat = new THREE.ShaderMaterial({
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
       uniforms: { uTime: { value: 0 } },
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `varying vec3 vW; uniform float uTime; ${HAZE_GLSL} ${NOISE_GLSL}
@@ -126,7 +129,7 @@ export class World {
         }`,
     });
     this.glowMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16,
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec2 vUv; varying vec3 vW; ${HAZE_GLSL}
         void main(){ float a = exp(-abs(vUv.x - 0.5) * 9.0); float f = 1.0 - hazeAmount(length(vW - cameraPosition)); gl_FragColor = vec4(vec3(1.0, 0.33, 0.06) * a * 0.55 * f, 1.0); }`,
@@ -136,7 +139,7 @@ export class World {
 
     // deck plane
     const deckSet = rep(tex.deck, 160, 160);
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(6400, 6400), pbr(deckSet, { envMapIntensity: 0.6 }));
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(6400, 6400), pbr(deckSet, { envMapIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));
     this.ground.rotation.x = -Math.PI / 2; this.ground.receiveShadow = true; this.ground.renderOrder = 2; // after the buildings that hide most of it
     scene.add(this.ground);
 
@@ -377,7 +380,7 @@ export class World {
         a[o + 12] = x + ox * co; a[o + 13] = y; a[o + 14] = z - ox * si; a[o + 15] = 1;
         const ca = m.instanceColor.array; ca[i * 3] = ca[i * 3 + 1] = ca[i * 3 + 2] = 1;
       };
-      write(P('lava', ry ? 0.3 : 0.34, 13, 1), 0); write(P('glow', ry ? 0.5 : 0.54, 64, 1), 0);
+      write(P('lava', ry ? 0.45 : 0.6, 13, 1), 0); write(P('glow', ry ? 0.8 : 0.95, 64, 1), 0);
       write(P('curb', 0, 1.6, 1.3), -7.3); write(P('curb', 0, 1.6, 1.3), 7.3);
     };
     for (let k = Math.ceil((ccx - RADIUS) / AVE_X); k * AVE_X <= ccx + RADIUS; k++) strip(k * AVE_X * CELL, mz, 0);
