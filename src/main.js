@@ -167,13 +167,13 @@ async function boot() {
     e.preventDefault(); pick(menu.mode === 'run' ? 'free' : 'run');
   });
   // free-flight options, changed from the pause card: cannon mark, what to spawn, whether it shoots back, invulnerability
-  const sb = { tier: 1, fire: false, invuln: true, boost: false, cool: false };
+  const sb = { tier: 1, fire: false, invuln: true, boost: false, cool: false, msl: false };
   const sbEl = $('sbPanel');
   const invuln = () => game.god || (game.sandbox && sb.invuln);
   function sbSync() {
     for (const o of sbEl.querySelectorAll('[data-v]')) {
       const k = o.parentNode.dataset.sb, v = o.dataset.v;
-      o.classList.toggle('on', k === 'tier' ? +v === sb.tier : k === 'fire' ? (v === '1') === sb.fire : k === 'invuln' ? (v === '1') === sb.invuln : k === 'boost' ? (v === '1') === sb.boost : k === 'cool' ? (v === '1') === sb.cool : false);
+      o.classList.toggle('on', k === 'tier' ? +v === sb.tier : k === 'fire' ? (v === '1') === sb.fire : k === 'invuln' ? (v === '1') === sb.invuln : k === 'boost' ? (v === '1') === sb.boost : k === 'cool' ? (v === '1') === sb.cool : k === 'msl' ? (v === '1') === sb.msl : false);
     }
   }
   function sbTier(n) { sb.tier = n; hero.tier = n; hero.scrap = TIER_AT[n - 1]; }
@@ -192,7 +192,7 @@ async function boot() {
     menu.ui = true; // this click is for the panel, not "resume"
     const o = e.target.closest('[data-v]'); if (!o || game.state !== 'pause') return;
     const k = o.parentNode.dataset.sb, v = o.dataset.v;
-    if (k === 'tier') sbTier(+v); else if (k === 'fire') sb.fire = v === '1'; else if (k === 'invuln') sb.invuln = v === '1'; else if (k === 'boost') sb.boost = v === '1'; else if (k === 'cool') sb.cool = v === '1'; else say(sbSpawn(v), '#7fe6ff', 2.2);
+    if (k === 'tier') sbTier(+v); else if (k === 'fire') sb.fire = v === '1'; else if (k === 'invuln') sb.invuln = v === '1'; else if (k === 'boost') sb.boost = v === '1'; else if (k === 'cool') sb.cool = v === '1'; else if (k === 'msl') sb.msl = v === '1'; else say(sbSpawn(v), '#7fe6ff', 2.2);
     sbSync();
     if (k === 'spawn') { o.classList.add('on'); setTimeout(() => o.classList.remove('on'), 260); }
   });
@@ -343,6 +343,7 @@ async function boot() {
     const paused = game.state === 'pause';
     hero.god = invuln(); game.pacify = game.sandbox && !sb.fire;
     if (game.sandbox && sb.boost) hero.energy = 1;
+    if (game.sandbox && sb.msl) hero.missiles = MAX_MISSILES; // the rack never empties
     if (game.sandbox && sb.cool) { hero.heat = 0; hero.overheated = false; } // cannons never heat: hold the trigger as long as you like
     if (game.state === 'title' && input.locked) input.unlock(); // the menu needs the real cursor back
     // hit-stop and slow-motion bend simulation time only; the HUD and input stay on the wall clock

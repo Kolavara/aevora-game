@@ -226,12 +226,14 @@ if (only === 'all' || only === 'menu') {
   const e6 = await lp.evaluate(() => ({ e: window.__game.hero.energy, v: window.__game.hero.speed }));
   await lp.keyboard.up('ShiftLeft');
   expect(e6.e > 0.99 && e6.v > 300, `unlimited boost: still at full boost after 6 s of afterburner (energy ${e6.e.toFixed(2)}, speed ${Math.round(e6.v)})`);
-  await lp.keyboard.press('KeyP'); await lp.waitForTimeout(300); await lp.click('#sbPanel [data-sb="cool"] [data-v="1"]'); await lp.keyboard.press('KeyP'); await lp.waitForTimeout(300);
+  await lp.keyboard.press('KeyP'); await lp.waitForTimeout(300); await lp.click('#sbPanel [data-sb="cool"] [data-v="1"]'); await lp.click('#sbPanel [data-sb="msl"] [data-v="1"]'); await lp.keyboard.press('KeyP'); await lp.waitForTimeout(300);
   const shots0 = await lp.evaluate(() => window.__game.game.stats.shots);
   await lp.keyboard.down('Space'); await lp.waitForTimeout(8000);
   const h8 = await lp.evaluate(() => { const g = window.__game; return { heat: g.hero.heat, over: g.hero.overheated, shots: g.game.stats.shots }; });
   await lp.keyboard.up('Space');
   expect(!h8.over && h8.heat < 1 && h8.shots - shots0 > 80, `no overheat: 8 s of continuous fire, guns still cold (heat ${h8.heat.toFixed(1)}, ${h8.shots - shots0} shots)`);
+  await lp.evaluate(() => { window.__game.hero.missiles = 0; }); await lp.waitForTimeout(300);
+  expect((await lp.evaluate(() => window.__game.hero.missiles)) === 4, 'unlimited missiles: an emptied rack is full again at once');
   await lp.keyboard.press('Digit2'); await lp.waitForTimeout(60);
   await lp.screenshot({ path: path.join(out, '30-cockpit-switch.png') });
   await lp.context().close();
